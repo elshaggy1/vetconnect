@@ -48,6 +48,7 @@ from models import Appointment, Doctor, MedicalRecord, Pet, User  # noqa: E402
 # NullPool: cada test abre/cierra sus conexiones; evita "attached to a different loop".
 test_engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
 TestSession = async_sessionmaker(test_engine, expire_on_commit=False)
+notifications.session_factory = TestSession
 
 PASSWORDS = {
     "admin@vetconnect.cl": ("Admin123!", "ADMIN", "Administrador VetConnect"),

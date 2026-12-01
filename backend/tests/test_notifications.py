@@ -7,7 +7,8 @@ import pytest
 
 import notifications
 from schemas import CLINIC_TZ
-from tests.conftest import future_slot
+from tests.conftest import TestSession, future_slot
+from models import Appointment
 
 TUTOR = "tutor@vetconnect.cl"
 RECEP = "recepcion@vetconnect.cl"
@@ -40,6 +41,15 @@ def outbox(monkeypatch):
 
     monkeypatch.setattr(notifications, "_send_smtp_email", fake_send)
     return sent
+
+
+@pytest.fixture
+def still_due(monkeypatch):
+    """Para pruebas sin BD: la cita ficticia (id 42) se considera vigente."""
+    async def due(_appointment):
+        return True
+
+    monkeypatch.setattr(notifications, "_appointment_still_due", due)
 
 
 def events() -> list[str]:
@@ -216,7 +226,7 @@ async def test_reminder_uses_clinic_timezone_not_utc(reminders_spy):
     assert ok is True
 
 
-async def test_reminder_really_waits_until_the_scheduled_time(outbox, monkeypatch):
+async def test_reminder_really_waits_until_the_scheduled_time(outbox, still_due, monkeypatch):
     """Regresión: el recordatorio NO debe enviarse al reservar, sino 24 h antes de la cita."""
     waits: list[float] = []
 
@@ -234,7 +244,7 @@ async def test_reminder_really_waits_until_the_scheduled_time(outbox, monkeypatc
     assert len(outbox) == 1                             # y recién después envía el correo
 
 
-async def test_reminder_email_content(outbox):
+async def test_reminder_email_content(outbox, still_due):
     start = datetime(2030, 5, 14, 10, 30)
 
     # reminder_time ya pasó -> asyncio.sleep(0) y el correo sale de inmediato
@@ -332,3 +342,61 @@ async def test_tutor_only_sees_own_notifications(client, login):
 
     assert r.status_code == 200
     assert [e["message"] for e in r.json()] == ["propia"]
+
+
+async def _payload_of(appt_id: int) -> dict:
+    async with TestSession() as db:
+        appt = await db.get(Appointment, appt_id)
+    return appointment_data(appt.start_time, id=appt.id, tutor_email=TUTOR)
+
+
+def _now_minus_1s() -> datetime:
+    return datetime.now(CLINIC_TZ).replace(tzinfo=None) - timedelta(seconds=1)
+
+
+@pytest.mark.integration
+async def test_reminder_is_sent_when_appointment_is_still_confirmed(outbox, make_appointment):
+    payload = await _payload_of(await make_appointment())
+    await REAL_SEND_REMINDER(_now_minus_1s(), payload)
+    assert len(outbox) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("change", ["cancelada", "reprogramada", "eliminada"])
+async def test_reminder_is_not_sent_when_appointment_changed(outbox, make_appointment, change):
+    appt_id = await make_appointment()
+    payload = await _payload_of(appt_id)
+    async with TestSession() as db:
+        appt = await db.get(Appointment, appt_id)
+        if change == "cancelada":
+            appt.status = "CANCELLED"
+        elif change == "reprogramada":
+            appt.start_time += timedelta(hours=1)
+            appt.end_time += timedelta(hours=1)
+        else:
+            await db.delete(appt)
+        await db.commit()
+
+    await REAL_SEND_REMINDER(_now_minus_1s(), payload)
+
+    assert outbox == []
+    assert events()[-1] == "reminder_cancelled"
+
+
+@pytest.mark.integration
+async def test_cancelling_through_api_cancels_the_pending_reminder(client, login, outbox, reminders_spy):
+    """De punta a punta: se reserva (queda programado el recordatorio), se cancela, llega la hora."""
+    tutor = await login(TUTOR)
+    doctor_id = (await client.get("/api/v1/doctors")).json()[0]["id"]
+    start, end = future_slot()
+    r = await client.post("/api/v1/appointments/reserve", headers=tutor, json={
+        "doctor_id": doctor_id, "start_time": start.isoformat(), "end_time": end.isoformat()})
+    assert r.status_code == 201
+    await asyncio.sleep(0)
+    assert len(reminders_spy) == 1
+    reminder_time, payload = reminders_spy[0]
+
+    assert (await client.patch(f"/api/v1/appointments/{r.json()['id']}/cancel", headers=tutor)).status_code == 200
+    await REAL_SEND_REMINDER(_now_minus_1s(), payload)
+
+    assert [to for to, subject, _ in outbox if "Recordatorio" in subject] == []

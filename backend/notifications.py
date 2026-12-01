@@ -12,10 +12,16 @@ from smtplib import SMTP, SMTP_SSL, SMTPException
 from typing import Any, Dict, List
 from zoneinfo import ZoneInfo
 
+from database import SessionLocal
+from models import Appointment
+
 CLINIC_TZ = ZoneInfo("America/Santiago")
 
 # Bandeja en memoria: se pierde al reiniciar el proceso (por eso la API corre con un solo worker).
 SENT_NOTIFICATIONS: List[Dict[str, Any]] = []
+
+# Sesión para revisar la cita antes del recordatorio; las pruebas la apuntan a su propia base.
+session_factory = SessionLocal
 
 SMTP_HOST = os.getenv("SMTP_HOST")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
@@ -163,6 +169,18 @@ async def schedule_24h_reminder(appointment: Dict[str, Any]) -> bool:
         return False
 
 
+async def _appointment_still_due(appointment: Dict[str, Any]) -> bool:
+    """Entre la reserva y el recordatorio la cita pudo cancelarse, reprogramarse o eliminarse
+    (también al eliminar al tutor). Solo se avisa si sigue confirmada y a la misma hora."""
+    async with session_factory() as db:
+        current = await db.get(Appointment, appointment["id"])
+    return (
+        current is not None
+        and current.status == "CONFIRMED"
+        and current.start_time == appointment["start_time"]
+    )
+
+
 async def _send_reminder_at_time(reminder_time: datetime, appointment: Dict[str, Any]) -> None:
     """Envía el correo de recordatorio a la hora programada en hora de la clínica."""
     try:
@@ -176,6 +194,14 @@ async def _send_reminder_at_time(reminder_time: datetime, appointment: Dict[str,
         # (fixture reminders_spy), por eso no hace falta acotar la espera aquí.
         if delay > 0:
             await asyncio.sleep(delay)
+
+        if not await _appointment_still_due(appointment):
+            _log_and_store(
+                "reminder_cancelled",
+                "Recordatorio omitido: la cita fue cancelada, reprogramada o eliminada",
+                {"appointment_id": appointment["id"], "tutor_email": appointment["tutor_email"]},
+            )
+            return
 
         subject = "⏰ Recordatorio: tu cita es mañana"
         body = f"""Hola {appointment['tutor_name']},
