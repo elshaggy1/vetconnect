@@ -9,12 +9,13 @@ if not os.getenv("VETCONNECT_SKIP_DOTENV"):
 
 from contextlib import asynccontextmanager  # noqa: E402
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from sqlalchemy import text  # noqa: E402
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 import models  # noqa: E402,F401 (registra las tablas en Base.metadata)
-from database import Base, engine  # noqa: E402
+from database import Base, engine, get_db  # noqa: E402
 from routers import (  # noqa: E402
     appointment_router,
     auth_router,
@@ -56,9 +57,9 @@ for module in (auth_router, doctor_router, appointment_router, medical_record_ro
     app.include_router(module.router)
 
 
-@app.get("/health", tags=["health"])
-async def health():
-    """Usado por docker-compose para saber si la API y la BD responden (VET-19)."""
-    async with engine.connect() as conn:
-        await conn.execute(text("SELECT 1"))
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["health"])
+async def health(db: AsyncSession = Depends(get_db)):
+    """Chequeo de API y BD para docker-compose y Render. Acepta HEAD porque el plan gratuito de
+    UptimeRobot consulta con ese método; esa consulta periódica mantiene despierto el servicio."""
+    await db.execute(text("SELECT 1"))
     return {"status": "ok"}
