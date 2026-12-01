@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import exists, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import notifications
@@ -32,6 +32,9 @@ ACTIVE_STATUSES = ("CONFIRMED", "ARRIVED")
 STAFF_ROLES = ("RECEPCIONISTA", "VETERINARIO", "ADMIN")
 CONFLICT_MSG = "El bloque horario seleccionado ya fue reservado por otro usuario."
 EXCLUSION_VIOLATION = "23P01"  # SQLSTATE de PostgreSQL para la restricción EXCLUDE
+# Inserciones simultáneas del mismo bloque pueden bloquearse entre sí sobre el índice GiST;
+# PostgreSQL aborta una (deadlock) y la otra gana: para quien perdió es el mismo choque.
+DEADLOCK_DETECTED = "40P01"
 
 
 def _now_local() -> datetime:
@@ -54,9 +57,11 @@ def _validate_range(data: TimeRange) -> None:
         raise HTTPException(400, "No se pueden reservar horas en el pasado.")
 
 
-def _is_overlap_violation(exc: IntegrityError) -> bool:
+def _is_overlap_violation(exc: DBAPIError) -> bool:
     sqlstate = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
-    return sqlstate == EXCLUSION_VIOLATION or "no_overlapping_confirmed_appointments" in str(exc)
+    return sqlstate in (EXCLUSION_VIOLATION, DEADLOCK_DETECTED) or any(
+        marker in str(exc) for marker in ("no_overlapping_confirmed_appointments", "deadlock detected")
+    )
 
 
 def _notification_payload(appointment: Appointment, doctor: Doctor, tutor: User) -> dict:
@@ -153,11 +158,13 @@ async def reserve(
     db.add(appointment)
     try:
         await db.commit()
-    except IntegrityError as exc:
+    except DBAPIError as exc:
         await db.rollback()
         if _is_overlap_violation(exc):
             raise HTTPException(status.HTTP_409_CONFLICT, CONFLICT_MSG)
-        raise HTTPException(400, "No se pudo registrar la reserva.")
+        if isinstance(exc, IntegrityError):
+            raise HTTPException(400, "No se pudo registrar la reserva.")
+        raise
 
     await db.refresh(appointment)
     payload = _notification_payload(appointment, doctor, tutor)
@@ -229,11 +236,13 @@ async def reschedule_appointment(
     try:
         # La misma restricción GiST de la reserva garantiza que el nuevo bloque esté libre.
         await db.commit()
-    except IntegrityError as exc:
+    except DBAPIError as exc:
         await db.rollback()
         if _is_overlap_violation(exc):
             raise HTTPException(status.HTTP_409_CONFLICT, CONFLICT_MSG)
-        raise HTTPException(400, "No se pudo reprogramar la cita.")
+        if isinstance(exc, IntegrityError):
+            raise HTTPException(400, "No se pudo reprogramar la cita.")
+        raise
 
     await db.refresh(appointment)
     doctor = await db.get(Doctor, appointment.doctor_id)
@@ -301,7 +310,7 @@ async def update_appointment_status(
     appointment.status = data.status
     try:
         await db.commit()
-    except IntegrityError as exc:
+    except DBAPIError as exc:
         # Reactivar una cita cancelada cuyo bloque ya fue tomado por otra persona.
         await db.rollback()
         if _is_overlap_violation(exc):

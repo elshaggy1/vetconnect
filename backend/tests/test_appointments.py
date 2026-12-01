@@ -116,3 +116,18 @@ async def test_reception_confirms_arrival(client, login, make_appointment):
     bad = await client.patch(f"/api/v1/appointments/{appt}/status", json={"status": "PERDIDA"},
                              headers=await login(RECEP))
     assert bad.status_code == 422
+
+
+@pytest.mark.parametrize("sqlstate", ["23P01", "40P01"])
+def test_overlap_and_deadlock_are_reported_as_slot_conflict(sqlstate):
+    """Con reservas simultáneas PostgreSQL puede abortar una por deadlock: también es un 409."""
+    from sqlalchemy.exc import OperationalError
+
+    from routers.appointment_router import _is_overlap_violation
+
+    class PgError(Exception):
+        pass
+
+    orig = PgError("error")
+    orig.sqlstate = sqlstate
+    assert _is_overlap_violation(OperationalError("INSERT ...", {}, orig))
