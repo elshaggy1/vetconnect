@@ -44,7 +44,6 @@ interface PetForm {
       }
 
       <div class="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
-        <!-- Lista y formulario de tutor -->
         <div class="space-y-4">
           <ul class="max-h-72 space-y-2 overflow-y-auto pr-1">
             @for (t of tutors(); track t.id) {
@@ -79,7 +78,6 @@ interface PetForm {
           </form>
         </div>
 
-        <!-- Detalle del tutor seleccionado -->
         @if (selected(); as t) {
           <div class="space-y-6">
             <div class="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-cream p-5">
@@ -94,7 +92,6 @@ interface PetForm {
             </div>
 
             <div class="grid gap-6 md:grid-cols-2">
-              <!-- Mascotas -->
               <div>
                 <h3 class="mb-3 text-lg">Mascotas</h3>
                 <ul class="mb-3 space-y-2">
@@ -133,7 +130,6 @@ interface PetForm {
                 </form>
               </div>
 
-              <!-- Reserva a nombre del tutor -->
               <div>
                 <h3 class="mb-3 text-lg">Reservar hora</h3>
                 <div class="space-y-2">
@@ -176,7 +172,6 @@ export class TutorsPanelComponent implements OnInit {
   private petsApi = inject(PetService);
   private appts = inject(AppointmentService);
 
-  /** Avisa a la agenda que se creó una cita. */
   booked = output<void>();
 
   readonly today = new Date().toLocaleDateString('en-CA');

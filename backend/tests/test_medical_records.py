@@ -18,8 +18,6 @@ async def save_record(client, headers, appointment_id, **overrides):
     )
 
 
-# ---------- creación y lectura ----------
-
 async def test_vet_creates_record_and_appointment_becomes_completed(
     client, login, make_appointment
 ):
@@ -98,8 +96,6 @@ async def test_tutor_can_read_record_of_own_appointment(client, login, make_appo
     assert r.status_code == 200
 
 
-# ---------- permisos ----------
-
 async def test_requires_authentication(client, make_appointment):
     appt = await make_appointment()
     assert (await client.get(f"/api/v1/medical-records/{appt}")).status_code == 401
@@ -133,8 +129,6 @@ async def test_tutor_cannot_read_record_of_another_tutor(client, login, make_app
     r = await client.get(f"/api/v1/medical-records/{appt}", headers=await login(TUTOR2))
     assert r.status_code == 403
 
-
-# ---------- validación y errores ----------
 
 async def test_save_on_unknown_appointment_returns_404(client, login):
     r = await save_record(client, await login(ADMIN), 999_999)

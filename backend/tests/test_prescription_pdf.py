@@ -29,8 +29,6 @@ async def issue_pdf(client, login, make_appointment, as_user=VET, **record_overr
     return appt, resp
 
 
-# ---------- unitarias (sin BD) ----------
-
 def test_latin1_helper_handles_empty_and_unsupported_characters():
     assert _latin1(None) == "-"
     assert _latin1("") == "-"
@@ -38,8 +36,6 @@ def test_latin1_helper_handles_empty_and_unsupported_characters():
     assert _latin1("Rex 🐶") == "Rex ?"      # emoji no soportado por fuentes estándar -> "?"
     assert _latin1("Dosis 5€") == "Dosis 5?"
 
-
-# ---------- integración ----------
 
 @pytest.mark.integration
 async def test_pdf_is_valid_and_has_download_headers(client, login, make_appointment):

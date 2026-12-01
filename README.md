@@ -33,11 +33,22 @@ python -m venv .venv
 source .venv/bin/activate    # En Windows: .venv\Scripts\activate
 
 pip install -r requirements.txt
-cp .env.example .env         # Completa SECRET_KEY y, opcionalmente, SMTP (se carga solo al iniciar)
+# Crea backend/.env con las variables de la tabla de abajo (como mínimo SECRET_KEY)
 
 python seed.py --demo        # Usuarios, médicos y 4 semanas de historial para los indicadores
 uvicorn main:app --reload --port 8000
 ```
+
+#### Variables de entorno (`backend/.env`)
+
+| Variable | Valor por defecto | Uso |
+| -------- | ----------------- | --- |
+| `DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/vetconnect` | Conexión a PostgreSQL |
+| `SECRET_KEY` | — (obligatoria fuera de desarrollo) | Firma de los tokens JWT |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `120` | Duración de la sesión |
+| `CORS_ORIGINS` | `http://localhost:4200` | Orígenes permitidos, separados por coma |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `5` / `5` | Tamaño del pool de conexiones |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | vacío | Correo real; vacío = modo demo (solo consola y bandeja) |
 
 📍 **Documentación interactiva Swagger:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
@@ -63,7 +74,7 @@ ng serve                                            # Disponible en http://local
 ### 4. Despliegue completo con Docker (VET-19)
 
 ```bash
-cp backend/.env.example backend/.env           # define SECRET_KEY (y SMTP si corresponde)
+# requiere backend/.env con al menos SECRET_KEY (ver tabla de variables)
 docker compose --profile prod up -d --build    # BD + API + web en http://localhost:8080
 docker compose exec api python seed.py         # datos iniciales
 ```

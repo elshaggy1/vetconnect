@@ -33,7 +33,7 @@ async def lifespan(_: FastAPI):
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
         await conn.run_sync(Base.metadata.create_all)
-        # create_all no altera tablas existentes: columna agregada en el CRUD de mascotas.
+        # create_all no altera tablas existentes: agrega la columna a bases creadas antes de pets.
         await conn.execute(text(
             "ALTER TABLE appointments ADD COLUMN IF NOT EXISTS pet_id INTEGER REFERENCES pets(id)"
         ))

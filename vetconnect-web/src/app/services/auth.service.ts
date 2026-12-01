@@ -26,7 +26,6 @@ export class AuthService {
   private readonly TOKEN_KEY = 'vetconnect_token';
   private readonly NAME_KEY = 'vetconnect_name';
 
-  /** POST /auth/login y guarda el JWT en localStorage. */
   login(email: string, password: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${API_URL}/auth/login`, { email, password }).pipe(
       tap((res) => {
@@ -64,7 +63,6 @@ export class AuthService {
     return role ? HOME_BY_ROLE[role] : '/login';
   }
 
-  /** Hay token y todavía no expiró. */
   isLoggedIn(): boolean {
     const exp = this.decodePayload()?.['exp'] as number | undefined;
     return !!exp && exp * 1000 > Date.now();

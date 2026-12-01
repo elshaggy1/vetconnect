@@ -62,7 +62,6 @@ function emptyRecord(): MedicalRecordInput {
         </div>
       </div>
 
-      <!-- VET-17: estado de conexión -->
       @if (!online()) {
         <p role="status" class="alert-info mb-4">
           Sin conexión a internet. Lo que escribas se guarda como borrador en este equipo y se enviará

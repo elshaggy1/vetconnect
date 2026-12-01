@@ -46,8 +46,6 @@ def events() -> list[str]:
     return [n["event_type"] for n in notifications.SENT_NOTIFICATIONS]
 
 
-# ======================= unitarias (sin BD) =======================
-
 async def test_confirmation_email_has_appointment_details(outbox):
     start = datetime(2030, 5, 14, 10, 30)
 
@@ -185,8 +183,6 @@ async def test_network_failure_is_handled_gracefully(smtp_configured):
     assert ok is False
 
 
-# ---------- recordatorio 24 h ----------
-
 async def test_reminder_is_scheduled_24h_before_the_appointment(reminders_spy):
     start = datetime.now() + timedelta(days=5)
 
@@ -253,8 +249,6 @@ async def test_reminder_email_content(outbox):
     assert "2030-05-14" in body and "10:30 - 11:00" in body
     assert "Dr. Matías Fuentes" in body
 
-
-# ======================= integración: /reserve dispara los correos =======================
 
 @pytest.mark.integration
 async def test_successful_booking_sends_confirmation_and_schedules_reminder(

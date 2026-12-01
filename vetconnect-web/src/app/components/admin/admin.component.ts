@@ -29,7 +29,6 @@ function isoDaysAgo(days: number): string {
         <p class="text-sm">Clínica Veterinaria San Francisco · Talca</p>
       </div>
 
-      <!-- VET-16: indicadores para el director -->
       <section class="card">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <h2 class="text-2xl">Indicadores de atención</h2>
@@ -92,7 +91,6 @@ function isoDaysAgo(days: number): string {
         }
       </section>
 
-      <!-- VET-07: médicos -->
       <section class="card">
         <h2 class="card-title">Médicos registrados</h2>
         <div class="overflow-x-auto">
@@ -181,7 +179,6 @@ function isoDaysAgo(days: number): string {
         </form>
       </section>
 
-      <!-- CRUD de usuarios (tutores, recepción, administración) -->
       <app-users-admin />
     </main>
   `,

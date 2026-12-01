@@ -12,13 +12,11 @@ from smtplib import SMTP, SMTP_SSL, SMTPException
 from typing import Any, Dict, List
 from zoneinfo import ZoneInfo
 
-# Zona horaria oficial de la clínica San Francisco (Talca)
 CLINIC_TZ = ZoneInfo("America/Santiago")
 
-# Notificaciones almacenadas en memoria (para depuración y visor API)
+# Bandeja en memoria: se pierde al reiniciar el proceso (por eso la API corre con un solo worker).
 SENT_NOTIFICATIONS: List[Dict[str, Any]] = []
 
-# Configuración SMTP desde variables de entorno (opcional)
 SMTP_HOST = os.getenv("SMTP_HOST")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER")
@@ -37,7 +35,6 @@ def _log_and_store(event_type: str, message: str, metadata: Dict[str, Any] | Non
     }
     SENT_NOTIFICATIONS.append(log_entry)
 
-    # Console output con formato claro y visible para demo en vivo
     emoji = {"confirmation": "✅", "reminder": "⏰", "error": "❌"}.get(event_type, "📧")
     print(f"\n{emoji} NOTIFICACIÓN: {event_type.upper()}")
     print(f"   Mensaje: {message}")
@@ -53,7 +50,7 @@ def _send_smtp_email(to: str, subject: str, body: str) -> bool:
     False si ocurre un error.
     """
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
-        # Modo demo: solo registrar, no enviar realmente
+        # Sin credenciales SMTP: modo demo, solo consola y bandeja.
         _log_and_store(
             "demo_mode_skipped",
             f"SMTP no configurado — correo no enviado a {to}",
@@ -89,7 +86,6 @@ def _send_smtp_email(to: str, subject: str, body: str) -> bool:
         )
         return True
     except (SMTPException, OSError) as e:
-        # Captura tanto errores de protocolo SMTP como errores de conexión de red (OSError)
         _log_and_store(
             "smtp_error",
             f"Error SMTP al enviar a {to}: {e}",

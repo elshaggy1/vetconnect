@@ -1,4 +1,4 @@
-"""Esquemas Pydantic v2."""
+"""Esquemas Pydantic v2 de entrada y salida de la API."""
 from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -138,7 +138,6 @@ class MedicalRecordOut(BaseModel):
     updated_at: datetime
 
 
-# --- VET-16: panel de indicadores ---------------------------------------------------------
 class DoctorOccupancy(BaseModel):
     doctor_id: int
     doctor_name: str
@@ -160,7 +159,6 @@ class DashboardStats(BaseModel):
     occupancy: list[DoctorOccupancy]
 
 
-# --- Mascotas y usuarios (CRUD) -------------------------------------------------------------
 class PetBase(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     species: str = Field(default="Canino", min_length=2, max_length=50)

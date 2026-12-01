@@ -21,8 +21,6 @@ async def tutor_id_of(client, headers, email):
     return next(u["id"] for u in users if u["email"] == email)
 
 
-# ---------- mascotas ----------
-
 async def test_tutor_pet_crud(client, login):
     headers = await login(TUTOR)
 
@@ -62,8 +60,6 @@ async def test_reception_creates_pet_for_tutor_and_pet_with_history_is_kept(clie
     r = await client.delete(f"/api/v1/pets/{pet['id']}", headers=recep)
     assert r.status_code == 409
 
-
-# ---------- usuarios ----------
 
 async def test_reception_registers_edits_and_deletes_tutor(client, login):
     recep = await login(RECEP)
@@ -113,8 +109,6 @@ async def test_duplicate_email_is_rejected(client, login):
     assert r.status_code == 400
 
 
-# ---------- reserva desde recepción con mascota ----------
-
 async def test_reception_books_for_tutor_with_pet(client, login):
     recep = await login(RECEP)
     tutor_id = await tutor_id_of(client, recep, TUTOR)
@@ -143,8 +137,6 @@ async def test_reception_must_indicate_tutor_and_pet_must_match(client, login):
                           headers=await login(TUTOR))
     assert r.status_code == 404
 
-
-# ---------- eliminaciones ----------
 
 async def test_reception_deletes_appointment_without_record(client, login, make_appointment):
     appt = await make_appointment()

@@ -113,7 +113,6 @@ const STATUS_CLASS: Record<AppointmentStatus, string> = {
         <app-tutors-panel (booked)="loadAgenda()" />
       </div>
 
-      <!-- Bandeja de notificaciones (VET-15) -->
       <section class="card">
         <div class="flex items-center justify-between">
           <h2 class="text-xl">Bandeja de notificaciones</h2>

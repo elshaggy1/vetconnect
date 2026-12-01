@@ -111,17 +111,14 @@ export class AppointmentService {
     });
   }
 
-  /** Recepción/admin: elimina una cita sin ficha clínica. */
   deleteAppointment(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/appointments/${id}`);
   }
 
-  /** VET-11: citas del tutor autenticado. */
   getMyAppointments(): Observable<MyAppointment[]> {
     return this.http.get<MyAppointment[]>(`${API_URL}/appointments/my`);
   }
 
-  /** VET-11: cancela y libera el bloque. */
   cancelAppointment(id: number): Observable<Appointment> {
     return this.http.patch<Appointment>(`${API_URL}/appointments/${id}/cancel`, {});
   }
@@ -131,7 +128,6 @@ export class AppointmentService {
     return this.http.patch<Appointment>(`${API_URL}/appointments/${id}/reschedule`, slot);
   }
 
-  // VET-12: Get daily agenda
   getDailyAgenda(date: string, doctorId?: number): Observable<AppointmentDetail[]> {
     let params = new HttpParams().set('date', date);
     if (doctorId) {
@@ -140,31 +136,26 @@ export class AppointmentService {
     return this.http.get<AppointmentDetail[]>(`${API_URL}/appointments/agenda`, { params });
   }
 
-  // VET-12: Update appointment status
   updateAppointmentStatus(id: number, status: AppointmentStatus): Observable<Appointment> {
     return this.http.patch<Appointment>(`${API_URL}/appointments/${id}/status`, { status });
   }
 
-  // VET-13: Get medical record
   getMedicalRecord(appointmentId: number): Observable<MedicalRecord | null> {
     return this.http
       .get<MedicalRecord>(`${API_URL}/medical-records/${appointmentId}`)
       .pipe(catchError(() => of(null)));
   }
 
-  // VET-13 / VET-14: Save/upsert medical record
   saveMedicalRecord(appointmentId: number, data: MedicalRecordInput): Observable<MedicalRecord> {
     return this.http.put<MedicalRecord>(`${API_URL}/medical-records/${appointmentId}`, data);
   }
 
-  // VET-14: Download prescription PDF
   downloadPrescriptionPdf(appointmentId: number): Observable<Blob> {
     return this.http.get(`${API_URL}/medical-records/${appointmentId}/pdf`, {
       responseType: 'blob',
     });
   }
 
-  // VET-15: Get notifications
   getNotifications(): Observable<NotificationLog[]> {
     return this.http
       .get<NotificationLog[]>(`${API_URL}/appointments/notifications`)

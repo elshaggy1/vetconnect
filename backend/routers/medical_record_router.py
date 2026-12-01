@@ -27,14 +27,13 @@ async def get_medical_record(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("VETERINARIO", "ADMIN", "TUTOR", "RECEPCIONISTA")),
 ):
-    """Obtiene la ficha clínica de una cita específica."""
     appointment = await db.get(Appointment, appointment_id)
     if appointment is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "Cita no encontrada."
         )
 
-    # Validación de seguridad: un TUTOR solo puede ver fichas de sus propias citas
+    # RNF-02: un TUTOR solo puede ver las fichas de sus propias citas.
     if user.role == "TUTOR" and appointment.tutor_id != user.id:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
@@ -146,20 +145,17 @@ async def generate_prescription_pdf(
     pdf.add_page()
     pdf.set_auto_page_break(auto=True, margin=15)
 
-    # Encabezado
     pdf.set_font("Helvetica", "B", 16)
     pdf.cell(0, 10, _latin1("CLÍNICA VETERINARIA SAN FRANCISCO"), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 12)
     pdf.cell(0, 8, _latin1("Talca · Receta Médica y Ficha de Atención"), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
-    # Número y Fecha
     pdf.set_font("Helvetica", "B", 10)
     fecha_str = appointment.start_time.strftime("%Y-%m-%d %H:%M")
     pdf.cell(0, 6, _latin1(f"Receta #{appointment_id:06d}  |  Fecha: {fecha_str}"), align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
-    # Datos del Paciente
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 8, _latin1("DATOS DEL PACIENTE:"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 11)
@@ -168,7 +164,6 @@ async def generate_prescription_pdf(
     pdf.cell(0, 6, _latin1(f"Peso: {medical_record.weight_kg} kg"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
-    # Datos del Veterinario y Tutor
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 8, _latin1("VETERINARIO Y TUTOR:"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 11)
@@ -176,7 +171,6 @@ async def generate_prescription_pdf(
     pdf.cell(0, 6, _latin1(f"Tutor: {tutor.full_name} ({tutor.email})"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
-    # Bloques clínicos
     bloques = [
         ("Antecedentes:", medical_record.antecedents),
         ("Vacunas:", medical_record.vaccines),
