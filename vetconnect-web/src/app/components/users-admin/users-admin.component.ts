@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
-import { AppUser, ManagedRole, UserService } from '../../services/user.service';
+import { AppUser, ManagedRole, UserService, deleteWarning } from '../../services/user.service';
 
 const ROLE_LABEL: Record<ManagedRole, string> = { TUTOR: 'Tutor', RECEPCIONISTA: 'Recepción', ADMIN: 'Administrador' };
 
@@ -142,7 +142,7 @@ export class UsersAdminComponent implements OnInit {
   }
 
   remove(u: AppUser): void {
-    if (!confirm(`¿Eliminar a ${u.full_name}? Esta acción no se puede deshacer.`)) return;
+    if (!confirm(deleteWarning(u))) return;
     this.api.delete(u.id).subscribe({
       next: () => {
         this.notify(true, `${u.full_name} fue eliminado.`);

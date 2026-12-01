@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, output, signal } from '@angular/co
 import { FormsModule } from '@angular/forms';
 import { AppointmentService, Doctor, Slot } from '../../services/appointment.service';
 import { Pet, PetService } from '../../services/pet.service';
-import { AppUser, UserService } from '../../services/user.service';
+import { AppUser, UserService, deleteWarning } from '../../services/user.service';
 
 interface TutorForm {
   full_name: string;
@@ -172,7 +172,7 @@ export class TutorsPanelComponent implements OnInit {
   private petsApi = inject(PetService);
   private appts = inject(AppointmentService);
 
-  booked = output<void>();
+  agendaChanged = output<void>();
 
   readonly today = new Date().toLocaleDateString('en-CA');
   search = signal('');
@@ -268,12 +268,13 @@ export class TutorsPanelComponent implements OnInit {
   }
 
   deleteTutor(t: AppUser): void {
-    if (!confirm(`¿Eliminar a ${t.full_name} y sus mascotas? Esta acción no se puede deshacer.`)) return;
+    if (!confirm(deleteWarning(t))) return;
     this.usersApi.delete(t.id).subscribe({
       next: () => {
         this.notify(true, `${t.full_name} fue eliminado.`);
         this.selected.set(null);
         this.loadTutors();
+        this.agendaChanged.emit();
       },
       error: (err) => this.notify(false, this.errorText(err)),
     });
@@ -334,7 +335,7 @@ export class TutorsPanelComponent implements OnInit {
         this.notify(true, `Hora reservada para ${t.full_name} el ${this.bookDate()} a las ${slot.start_time.substring(11, 16)}.`);
         this.loadSlots();
         this.loadTutors(t.id);
-        this.booked.emit();
+        this.agendaChanged.emit();
       },
       error: (err) => {
         this.notify(false, err.status === 409 ? 'Ese bloque acaba de ser tomado. Elige otro.' : this.errorText(err));

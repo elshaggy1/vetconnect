@@ -96,13 +96,6 @@ async def test_admin_creates_receptionist_and_tutor_permissions(client, login):
     assert (await client.get("/api/v1/users", headers=await login(TUTOR))).status_code == 403
 
 
-async def test_user_with_appointments_cannot_be_deleted(client, login, make_appointment):
-    await make_appointment()
-    admin = await login(ADMIN)
-    tutor_id = await tutor_id_of(client, admin, TUTOR)
-    assert (await client.delete(f"/api/v1/users/{tutor_id}", headers=admin)).status_code == 409
-
-
 async def test_duplicate_email_is_rejected(client, login):
     r = await client.post("/api/v1/users", headers=await login(RECEP), json={
         "full_name": "Duplicado", "email": TUTOR, "password": "Clave123"})

@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService, Role } from '../../services/auth.service';
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -13,6 +13,7 @@ const ROLE_LABEL: Record<Role, string> = {
 @Component({
   selector: 'app-topbar',
   standalone: true,
+  imports: [RouterLink, RouterLinkActive],
   template: `
     <header class="fixed inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6">
       <nav class="mx-auto flex max-w-6xl items-center justify-between rounded-full bg-white px-5 py-3 shadow-[0_8px_30px_rgba(60,34,25,0.06)]">
@@ -25,6 +26,10 @@ const ROLE_LABEL: Record<Role, string> = {
           <span>VetConnect<span class="text-coral">.</span></span>
         </span>
         <div class="flex items-center gap-3 text-sm sm:gap-5">
+          @if (isTutor) {
+            <a routerLink="/reservas" routerLinkActive="text-coral" class="font-medium text-espresso hover:text-coral">Reservas</a>
+            <a routerLink="/mi-cuenta" routerLinkActive="text-coral" class="font-medium text-espresso hover:text-coral">Mi cuenta</a>
+          }
           <span class="hidden text-muted sm:inline">
             {{ auth.getFullName() }}
             @if (roleLabel) { <span class="ml-1 rounded-full bg-cream-deep px-2.5 py-0.5 text-xs text-espresso">{{ roleLabel }}</span> }
@@ -38,6 +43,7 @@ const ROLE_LABEL: Record<Role, string> = {
 export class TopbarComponent {
   auth = inject(AuthService);
   private router = inject(Router);
+  isTutor = this.auth.getRole() === 'TUTOR';
   roleLabel = (() => {
     const role = this.auth.getRole();
     return role ? ROLE_LABEL[role] : '';

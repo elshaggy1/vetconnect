@@ -110,7 +110,7 @@ const STATUS_CLASS: Record<AppointmentStatus, string> = {
       </section>
 
       <div class="mb-6">
-        <app-tutors-panel (booked)="loadAgenda()" />
+        <app-tutors-panel (agendaChanged)="loadAgenda()" />
       </div>
 
       <section class="card">

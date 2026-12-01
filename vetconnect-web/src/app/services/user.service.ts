@@ -23,9 +23,47 @@ export interface UserInput {
   role?: ManagedRole;
 }
 
+export interface Profile {
+  id: number;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  access_token: string | null;
+}
+
+export interface ProfileInput {
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  current_password?: string;
+  new_password?: string;
+}
+
+/** Texto de confirmación: un tutor se elimina junto con sus mascotas, citas y fichas clínicas. */
+export function deleteWarning(u: AppUser): string {
+  const extra =
+    u.role === 'TUTOR' && (u.pets_count || u.appointments_count)
+      ? `
+
+También se eliminarán sus ${u.pets_count} mascota(s) y ${u.appointments_count} cita(s), incluido su historial clínico.`
+      : '';
+  return `¿Eliminar la cuenta de ${u.full_name}?${extra}
+
+Esta acción no se puede deshacer.`;
+}
+
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private http = inject(HttpClient);
+
+  getMe(): Observable<Profile> {
+    return this.http.get<Profile>(`${API_URL}/users/me`);
+  }
+
+  updateMe(data: ProfileInput): Observable<Profile> {
+    return this.http.put<Profile>(`${API_URL}/users/me`, data);
+  }
 
   list(filters: { role?: ManagedRole | null; q?: string } = {}): Observable<AppUser[]> {
     let params = new HttpParams();

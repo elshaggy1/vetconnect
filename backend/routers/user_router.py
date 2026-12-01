@@ -3,15 +3,16 @@
 * Recepción gestiona solo tutores (registro en mesón o por teléfono).
 * Administración gestiona tutores, recepcionistas y administradores.
 * Los veterinarios se gestionan en /doctors porque también tienen box y especialidad.
+* /me: cada usuario edita sus propios datos (los tutores, desde "Mi cuenta").
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import hash_password, require_role
+from auth import create_access_token, get_current_user, hash_password, require_role, verify_password
 from database import get_db
-from models import Appointment, Pet, User
-from schemas import UserCreate, UserOut, UserUpdate
+from models import Appointment, MedicalRecord, Pet, User
+from schemas import ProfileOut, ProfileUpdate, UserCreate, UserOut, UserUpdate
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
@@ -48,6 +49,40 @@ async def _to_out(db: AsyncSession, user: User) -> UserOut:
     pets, appts = await _counts(db, [user.id])
     return UserOut(id=user.id, full_name=user.full_name, email=user.email, phone=user.phone, role=user.role,
                    pets_count=pets.get(user.id, 0), appointments_count=appts.get(user.id, 0))
+
+
+def _profile(user: User, token: str | None = None) -> ProfileOut:
+    return ProfileOut(id=user.id, full_name=user.full_name, email=user.email, phone=user.phone,
+                      role=user.role, access_token=token)
+
+
+@router.get("/me", response_model=ProfileOut)
+async def get_me(user: User = Depends(get_current_user)):
+    return _profile(user)
+
+
+@router.put("/me", response_model=ProfileOut)
+async def update_me(data: ProfileUpdate, db: AsyncSession = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    """Cambiar correo o contraseña exige la contraseña actual, para que una sesión abierta
+    en un equipo ajeno no permita apropiarse de la cuenta."""
+    email_changes = data.email is not None and data.email != user.email
+    if (email_changes or data.new_password) and not (
+        data.current_password and verify_password(data.current_password, user.password_hash)
+    ):
+        raise HTTPException(400, "La contraseña actual no es correcta.")
+    if email_changes:
+        if (await db.execute(select(User.id).where(User.email == data.email))).first():
+            raise HTTPException(400, "Ya existe una cuenta con ese correo electrónico.")
+        user.email = data.email
+    if data.full_name:
+        user.full_name = data.full_name.strip()
+    if data.phone is not None:
+        user.phone = data.phone.strip() or None
+    if data.new_password:
+        user.password_hash = hash_password(data.new_password)
+    await db.commit()
+    return _profile(user, create_access_token(user.email, user.role) if email_changes else None)
 
 
 @router.get("", response_model=list[UserOut])
@@ -115,12 +150,14 @@ async def delete_user(
     db: AsyncSession = Depends(get_db),
     actor: User = Depends(require_role("RECEPCIONISTA", "ADMIN")),
 ):
-    """Elimina al usuario y sus mascotas si no tiene citas; con historial se responde 409."""
+    """Un tutor se elimina junto con sus mascotas, citas y fichas clínicas (el frontend lo advierte).
+    Las cuentas del personal no tienen citas propias y se eliminan directamente."""
     user = await _get_target(db, user_id, actor)
     if user.id == actor.id:
         raise HTTPException(400, "No puedes eliminar tu propia cuenta.")
-    if (await db.execute(select(Appointment.id).where(Appointment.tutor_id == user.id).limit(1))).first():
-        raise HTTPException(status.HTTP_409_CONFLICT, "El usuario tiene citas registradas y no puede eliminarse.")
+    appt_ids = select(Appointment.id).where(Appointment.tutor_id == user.id)
+    await db.execute(delete(MedicalRecord).where(MedicalRecord.appointment_id.in_(appt_ids)))
+    await db.execute(delete(Appointment).where(Appointment.tutor_id == user.id))
     await db.execute(delete(Pet).where(Pet.tutor_id == user.id))
     await db.delete(user)
     await db.commit()

@@ -111,6 +111,13 @@ nginx sirve la aplicación Angular y reenvía `/api` a FastAPI, por lo que en pr
 - Cada cambio en la ficha se guarda como borrador en `localStorage` (`DraftService`).
 - Si no hay conexión (o el envío falla por red), la ficha queda **pendiente** y se sincroniza automáticamente al volver internet (evento `online`).
 
+### 👤 Cuentas, mascotas y usuarios
+
+- **Autorregistro de tutores:** desde el login, "Crea tu cuenta de tutor" (`POST /auth/register`). Siempre crea una cuenta `TUTOR`; las cuentas del personal las crea administración.
+- **Mi cuenta:** el tutor edita nombre, correo, teléfono y contraseña (`GET/PUT /users/me`). Cambiar correo o contraseña exige la contraseña actual.
+- **Gestión por el personal:** recepción y administración registran, editan y eliminan tutores (`/users`). Eliminar un tutor borra también sus mascotas, citas y fichas, previa confirmación.
+- **Mascotas:** cada tutor gestiona las suyas y cada cita indica la mascota (`/pets`).
+
 ### 🔐 Seguridad (RNF-02)
 
 - Crear/editar médicos exige rol `ADMIN`.

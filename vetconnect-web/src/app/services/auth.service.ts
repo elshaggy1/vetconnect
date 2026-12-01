@@ -20,6 +20,13 @@ export interface LoginResponse {
   full_name: string;
 }
 
+export interface RegisterInput {
+  full_name: string;
+  email: string;
+  password: string;
+  phone: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
@@ -27,12 +34,22 @@ export class AuthService {
   private readonly NAME_KEY = 'vetconnect_name';
 
   login(email: string, password: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${API_URL}/auth/login`, { email, password }).pipe(
-      tap((res) => {
-        localStorage.setItem(this.TOKEN_KEY, res.access_token);
-        localStorage.setItem(this.NAME_KEY, res.full_name);
-      }),
-    );
+    return this.http
+      .post<LoginResponse>(`${API_URL}/auth/login`, { email, password })
+      .pipe(tap((res) => this.saveSession(res.access_token, res.full_name)));
+  }
+
+  /** Autorregistro de tutores; deja la sesión iniciada. */
+  register(data: RegisterInput): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(`${API_URL}/auth/register`, data)
+      .pipe(tap((res) => this.saveSession(res.access_token, res.full_name)));
+  }
+
+  /** Guarda token y nombre; sin token solo actualiza el nombre (p. ej. tras editar el perfil). */
+  saveSession(token: string | null, fullName: string): void {
+    if (token) localStorage.setItem(this.TOKEN_KEY, token);
+    localStorage.setItem(this.NAME_KEY, fullName);
   }
 
   logout(): void {

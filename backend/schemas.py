@@ -202,6 +202,31 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
 
 
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=3, max_length=150)
+    email: EmailStr
+    password: str = Field(min_length=6)
+    phone: str = Field(default="", max_length=30)
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=3, max_length=150)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+    current_password: str | None = None
+    new_password: str | None = Field(default=None, min_length=6)
+
+
+class ProfileOut(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    phone: str | None
+    role: str
+    # Si cambia el correo cambia el `sub` del JWT: se entrega un token nuevo.
+    access_token: str | None = None
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
