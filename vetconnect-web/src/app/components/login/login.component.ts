@@ -9,7 +9,7 @@ import { AuthService } from '../../services/auth.service';
   imports: [ReactiveFormsModule],
   template: `
     <main class="grid min-h-screen bg-cream lg:grid-cols-2">
-      <section class="relative m-3 flex flex-col justify-between overflow-hidden rounded-4xl bg-espresso p-8 text-cream sm:p-12 lg:m-4">
+      <section class="relative m-3 flex flex-col justify-between overflow-hidden rounded-4xl bg-espresso p-6 text-cream sm:p-12 lg:m-4">
         <span class="flex items-center gap-2 text-lg font-semibold text-cream">
           <span class="grid h-8 w-8 place-items-center rounded-full bg-coral text-espresso" aria-hidden="true">
             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" /></svg>
@@ -17,14 +17,14 @@ import { AuthService } from '../../services/auth.service';
           <span>VetConnect<span class="text-coral">.</span></span>
         </span>
 
-        <div class="py-12">
-          <h1 class="max-w-md text-5xl leading-[1.15] text-cream sm:text-6xl">
+        <div class="py-6 sm:py-12">
+          <h1 class="max-w-md text-4xl leading-[1.15] text-cream sm:text-6xl">
             La salud de tu <span class="text-coral">mascota</span>, sin filas
           </h1>
-          <p class="mt-6 max-w-sm text-cream/80">
+          <p class="mt-4 max-w-sm text-cream/80 sm:mt-6">
             Mira los horarios libres de cada médico en tiempo real y confirma tu hora al instante.
           </p>
-          <ul class="mt-8 space-y-3 text-sm text-cream/90">
+          <ul class="mt-8 hidden space-y-3 text-sm text-cream/90 sm:block">
             <li class="flex items-center gap-3"><span class="h-2 w-2 rounded-full bg-coral"></span>Reserva sin choques de horario</li>
             <li class="flex items-center gap-3"><span class="h-2 w-2 rounded-full bg-coral"></span>Confirmación y recordatorio por correo</li>
             <li class="flex items-center gap-3"><span class="h-2 w-2 rounded-full bg-coral"></span>Ficha clínica y receta digital</li>

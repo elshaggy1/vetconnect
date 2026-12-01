@@ -32,9 +32,9 @@ interface PetForm {
           <h2 class="text-2xl">Tutores y mascotas</h2>
           <p class="text-sm">Registra tutores, sus mascotas y reserva horas a su nombre.</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex w-full gap-2 sm:w-auto">
           <input [ngModel]="search()" (ngModelChange)="search.set($event)" (keyup.enter)="loadTutors()"
-                 placeholder="Buscar por nombre o correo" class="input w-64 py-2.5" aria-label="Buscar tutor" />
+                 placeholder="Buscar por nombre o correo" class="input min-w-0 flex-1 py-2.5 sm:w-64 sm:flex-none" aria-label="Buscar tutor" />
           <button type="button" (click)="loadTutors()" class="btn-dark">Buscar</button>
         </div>
       </div>
