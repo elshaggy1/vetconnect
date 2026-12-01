@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import notifications
 from auth import require_role
 from database import get_db
-from models import Appointment, Doctor, MedicalRecord, User
+from models import Appointment, Doctor, MedicalRecord, Pet, User
 from schemas import (
     CLINIC_TZ,
     AppointmentDetailOut,
@@ -119,10 +119,25 @@ async def reserve(
     data: ReserveRequest,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    tutor: User = Depends(require_role("TUTOR")),
+    user: User = Depends(require_role("TUTOR", "RECEPCIONISTA", "ADMIN")),
 ):
-    """Inserta directamente y deja que PostgreSQL (EXCLUDE GiST) rechace el choque (RF-02)."""
+    """Inserta directamente y deja que PostgreSQL (EXCLUDE GiST) rechace el choque (RF-02).
+
+    Un tutor reserva para sí mismo; recepción/admin reservan a nombre de un tutor (`tutor_id`).
+    """
     _validate_range(data)
+    if user.role == "TUTOR":
+        tutor = user
+    else:
+        if data.tutor_id is None:
+            raise HTTPException(400, "Indica el tutor para quien es la reserva.")
+        tutor = await db.get(User, data.tutor_id)
+        if tutor is None or tutor.role != "TUTOR":
+            raise HTTPException(404, "El tutor no existe.")
+    if data.pet_id is not None:
+        pet = await db.get(Pet, data.pet_id)
+        if pet is None or pet.tutor_id != tutor.id:
+            raise HTTPException(404, "La mascota no existe o no pertenece al tutor.")
     doctor = await db.get(Doctor, data.doctor_id)
     if doctor is None or not doctor.is_active:
         raise HTTPException(404, "El médico veterinario no existe o no está activo.")
@@ -130,6 +145,7 @@ async def reserve(
     appointment = Appointment(
         doctor_id=data.doctor_id,
         tutor_id=tutor.id,
+        pet_id=data.pet_id,
         status="CONFIRMED",
         start_time=data.start_time,
         end_time=data.end_time,
@@ -158,8 +174,9 @@ async def my_appointments(
     """Citas del tutor autenticado con nombre de médico y box, más recientes primero."""
     rows = (
         await db.execute(
-            select(Appointment, Doctor)
+            select(Appointment, Doctor, Pet.name)
             .join(Doctor, Appointment.doctor_id == Doctor.id)
+            .outerjoin(Pet, Appointment.pet_id == Pet.id)
             .where(Appointment.tutor_id == tutor.id)
             .order_by(Appointment.start_time.desc())
         )
@@ -170,8 +187,9 @@ async def my_appointments(
             doctor_name=doctor.user.full_name,
             specialty=doctor.specialty,
             box_number=doctor.box_number,
+            pet_name=pet_name,
         )
-        for appt, doctor in rows
+        for appt, doctor, pet_name in rows
     ]
 
 
@@ -236,9 +254,10 @@ async def get_agenda(
     """Agenda filtrada por fecha y/o médico. Un VETERINARIO sin filtro ve solo la suya."""
     has_record = exists().where(MedicalRecord.appointment_id == Appointment.id)
     query = (
-        select(Appointment, Doctor, User, has_record.label("has_record"))
+        select(Appointment, Doctor, User, Pet.name, Pet.species, has_record.label("has_record"))
         .join(Doctor, Appointment.doctor_id == Doctor.id)
         .join(User, Appointment.tutor_id == User.id)
+        .outerjoin(Pet, Appointment.pet_id == Pet.id)
     )
     if user.role == "VETERINARIO" and doctor_id is None:
         own = (await db.execute(select(Doctor.id).where(Doctor.user_id == user.id))).scalar_one_or_none()
@@ -260,9 +279,11 @@ async def get_agenda(
             box_number=doctor.box_number,
             tutor_name=tutor.full_name,
             tutor_email=tutor.email,
+            pet_name=pet_name,
+            pet_species=pet_species,
             has_medical_record=bool(record),
         )
-        for appt, doctor, tutor, record in rows
+        for appt, doctor, tutor, pet_name, pet_species, record in rows
     ]
 
 
@@ -288,6 +309,22 @@ async def update_appointment_status(
         raise
     await db.refresh(appointment)
     return appointment
+
+
+@router.delete("/{appointment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_appointment(
+    appointment_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_role("RECEPCIONISTA", "ADMIN")),
+):
+    """Elimina una cita registrada por error. Si ya tiene ficha clínica se conserva (409)."""
+    appointment = await db.get(Appointment, appointment_id)
+    if appointment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cita no encontrada.")
+    if (await db.execute(select(MedicalRecord.id).where(MedicalRecord.appointment_id == appointment_id))).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "La cita tiene ficha clínica y no puede eliminarse.")
+    await db.delete(appointment)
+    await db.commit()
 
 
 @router.get("/notifications", response_model=list[dict])

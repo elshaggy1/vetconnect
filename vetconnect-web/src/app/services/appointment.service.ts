@@ -25,6 +25,7 @@ export interface Appointment {
   id: number;
   doctor_id: number;
   tutor_id: number;
+  pet_id: number | null;
   status: AppointmentStatus;
   start_time: string;
   end_time: string;
@@ -35,6 +36,7 @@ export interface MyAppointment extends Appointment {
   doctor_name: string;
   specialty: string;
   box_number: number;
+  pet_name: string | null;
 }
 
 export interface AppointmentDetail {
@@ -45,6 +47,8 @@ export interface AppointmentDetail {
   tutor_id: number;
   tutor_name: string;
   tutor_email: string;
+  pet_name: string | null;
+  pet_species: string | null;
   status: AppointmentStatus;
   start_time: string;
   end_time: string;
@@ -96,12 +100,20 @@ export class AppointmentService {
     return this.http.get<Slot[]>(`${API_URL}/appointments/available-slots`, { params });
   }
 
-  reserve(doctorId: number, slot: Slot): Observable<Appointment> {
+  /** Reserva; recepción/admin indican `tutorId`. `petId` asocia la cita a una mascota. */
+  reserve(doctorId: number, slot: Slot, petId?: number | null, tutorId?: number): Observable<Appointment> {
     return this.http.post<Appointment>(`${API_URL}/appointments/reserve`, {
       doctor_id: doctorId,
       start_time: slot.start_time,
       end_time: slot.end_time,
+      pet_id: petId ?? null,
+      tutor_id: tutorId ?? null,
     });
+  }
+
+  /** Recepción/admin: elimina una cita sin ficha clínica. */
+  deleteAppointment(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/appointments/${id}`);
   }
 
   /** VET-11: citas del tutor autenticado. */

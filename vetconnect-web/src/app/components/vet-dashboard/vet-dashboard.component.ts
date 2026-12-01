@@ -90,7 +90,7 @@ function emptyRecord(): MedicalRecordInput {
                 <div class="flex items-center gap-4">
                   <span class="grid h-14 w-16 place-items-center rounded-xl bg-espresso text-lg font-medium text-cream">{{ hhmm(apt.start_time) }}</span>
                   <div>
-                    <p class="text-lg text-espresso">{{ apt.tutor_name }}</p>
+                    <p class="text-lg text-espresso">{{ apt.pet_name ? apt.pet_name + ' · ' : '' }}{{ apt.tutor_name }}</p>
                     <p class="text-xs">Cita #{{ apt.id }} · Box {{ apt.box_number }} · {{ apt.tutor_email }}</p>
                     @if (draftInfo()[apt.id]; as info) {
                       <p class="mt-1 text-xs text-coral-dark">{{ info }}</p>
@@ -211,7 +211,9 @@ export class VetDashboardComponent implements OnInit {
   /** Prioridad: borrador local pendiente > ficha del servidor > borrador local > formulario vacío. */
   private prepareRecord(apt: AppointmentDetail): void {
     const draft = this.drafts.load(apt.id);
-    this.records[apt.id] = draft ? { ...draft.data } : this.records[apt.id] ?? emptyRecord();
+    this.records[apt.id] = draft
+      ? { ...draft.data }
+      : this.records[apt.id] ?? { ...emptyRecord(), pet_name: apt.pet_name ?? '', species: apt.pet_species ?? 'Canino' };
     if (draft) this.setDraftInfo(apt.id, draft.pendingSync ? 'Borrador local pendiente de envío.' : 'Borrador local restaurado.');
     if (apt.has_medical_record && !draft?.pendingSync) {
       this.api.getMedicalRecord(apt.id).subscribe((record) => {

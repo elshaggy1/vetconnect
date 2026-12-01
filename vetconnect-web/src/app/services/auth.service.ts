@@ -49,6 +49,11 @@ export class AuthService {
     return localStorage.getItem(this.NAME_KEY) ?? '';
   }
 
+  /** Correo del usuario autenticado (claim `sub` del JWT). */
+  getEmail(): string {
+    return (this.decodePayload()?.['sub'] as string) ?? '';
+  }
+
   /** Rol actual leído del payload del JWT (null si no hay sesión válida). */
   getRole(): Role | null {
     return (this.decodePayload()?.['role'] as Role) ?? null;

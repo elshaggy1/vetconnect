@@ -14,4 +14,6 @@ RUN useradd --create-home vetconnect && chown -R vetconnect /app
 USER vetconnect
 
 EXPOSE 8000
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+# Un solo proceso: la bandeja de notificaciones y los recordatorios viven en memoria.
+# Render/Railway entregan el puerto en $PORT; localmente se usa 8000.
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

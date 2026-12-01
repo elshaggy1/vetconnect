@@ -20,7 +20,9 @@ from routers import (  # noqa: E402
     auth_router,
     doctor_router,
     medical_record_router,
+    pet_router,
     stats_router,
+    user_router,
 )
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:4200").split(",") if o.strip()]
@@ -31,6 +33,10 @@ async def lifespan(_: FastAPI):
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
         await conn.run_sync(Base.metadata.create_all)
+        # create_all no altera tablas existentes: columna agregada en el CRUD de mascotas.
+        await conn.execute(text(
+            "ALTER TABLE appointments ADD COLUMN IF NOT EXISTS pet_id INTEGER REFERENCES pets(id)"
+        ))
     yield
     await engine.dispose()
 
@@ -45,7 +51,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (auth_router, doctor_router, appointment_router, medical_record_router, stats_router):
+for module in (auth_router, doctor_router, appointment_router, medical_record_router, stats_router,
+               pet_router, user_router):
     app.include_router(module.router)
 
 

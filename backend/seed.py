@@ -17,7 +17,7 @@ from sqlalchemy import select, text  # noqa: E402
 import models  # noqa: E402,F401
 from auth import hash_password  # noqa: E402
 from database import Base, SessionLocal, engine  # noqa: E402
-from models import Appointment, Doctor, User  # noqa: E402
+from models import Appointment, Doctor, Pet, User  # noqa: E402
 
 USERS = [
     # email, password, role, nombre, teléfono
@@ -53,6 +53,24 @@ async def seed_users(db) -> None:
     await db.commit()
 
 
+PETS = {  # email del tutor -> [(nombre, especie, raza, año de nacimiento)]
+    "tutor@vetconnect.cl": [("Firulais", "Canino", "Mestizo", 2019), ("Michi", "Felino", "Siamés", 2021)],
+}
+
+
+async def seed_pets(db) -> None:
+    for email, pets in PETS.items():
+        tutor = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        if tutor is None:
+            continue
+        existing = set((await db.execute(select(Pet.name).where(Pet.tutor_id == tutor.id))).scalars())
+        for name, species, breed, year in pets:
+            if name not in existing:
+                db.add(Pet(tutor_id=tutor.id, name=name, species=species, breed=breed, birth_year=year))
+                print(f"+ mascota {name} ({email})")
+    await db.commit()
+
+
 async def seed_demo_history(db) -> None:
     """Citas pasadas (lunes a viernes, últimas 4 semanas). Solo se crean si aún no hay historial."""
     today = datetime.now().date()
@@ -81,8 +99,12 @@ async def main(demo: bool) -> None:
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text(
+            "ALTER TABLE appointments ADD COLUMN IF NOT EXISTS pet_id INTEGER REFERENCES pets(id)"
+        ))
     async with SessionLocal() as db:
         await seed_users(db)
+        await seed_pets(db)
         if demo:
             await seed_demo_history(db)
     await engine.dispose()

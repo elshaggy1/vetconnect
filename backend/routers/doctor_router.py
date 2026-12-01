@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import hash_password, require_role
 from database import get_db
-from models import Doctor, User
+from models import Appointment, Doctor, User
 from schemas import DoctorCreate, DoctorOut, DoctorUpdate
 
 router = APIRouter(prefix="/api/v1/doctors", tags=["doctors"])
@@ -102,3 +102,25 @@ async def update_doctor(
 
     await db.commit()
     return _to_out(doctor, user)
+
+
+@router.delete("/{doctor_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_doctor(
+    doctor_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_role("ADMIN")),
+):
+    """Elimina al médico y su usuario si no tiene citas; con historial debe marcarse inactivo."""
+    doctor = (await db.execute(select(Doctor).where(Doctor.id == doctor_id))).unique().scalar_one_or_none()
+    if doctor is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Médico no encontrado.")
+    if (await db.execute(select(Appointment.id).where(Appointment.doctor_id == doctor_id).limit(1))).first():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "El médico tiene citas registradas. Márcalo como inactivo en lugar de eliminarlo.",
+        )
+    user = doctor.user
+    await db.delete(doctor)
+    await db.flush()
+    await db.delete(user)
+    await db.commit()

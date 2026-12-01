@@ -9,6 +9,7 @@ import {
   Slot,
 } from '../../services/appointment.service';
 import { AuthService } from '../../services/auth.service';
+import { Pet, PetService } from '../../services/pet.service';
 import { TopbarComponent } from '../topbar/topbar.component';
 
 interface ModalState {
@@ -54,7 +55,16 @@ const STATUS_LABEL: Record<AppointmentStatus, string> = {
             </div>
           }
 
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label for="pet" class="label">Mascota</label>
+              <select id="pet" [ngModel]="petId()" (ngModelChange)="petId.set($event)" [disabled]="!!rescheduling()" class="input">
+                <option [ngValue]="null" disabled>{{ pets().length ? 'Selecciona una mascota' : 'Registra una mascota' }}</option>
+                @for (p of pets(); track p.id) {
+                  <option [ngValue]="p.id">{{ p.name }} · {{ p.species }}</option>
+                }
+              </select>
+            </div>
             <div>
               <label for="doctor" class="label">Médico veterinario</label>
               <select id="doctor" [ngModel]="doctorId()" (ngModelChange)="onDoctorChange($event)" [disabled]="!!rescheduling()" class="input">
@@ -99,7 +109,49 @@ const STATUS_LABEL: Record<AppointmentStatus, string> = {
           </button>
         </section>
 
-        <aside class="card h-fit">
+        <aside class="h-fit space-y-6">
+          <section class="card">
+            <h2 class="card-title">Mis mascotas</h2>
+            @if (pets().length === 0) {
+              <p class="mb-4 text-sm">Registra a tu mascota para poder reservar.</p>
+            } @else {
+              <ul class="mb-4 space-y-2">
+                @for (p of pets(); track p.id) {
+                  <li class="flex items-center justify-between gap-2 rounded-2xl bg-cream px-4 py-3">
+                    <div>
+                      <p class="font-medium text-espresso">{{ p.name }}</p>
+                      <p class="text-xs">{{ p.species }}{{ p.breed ? ' · ' + p.breed : '' }}{{ p.birth_year ? ' · ' + p.birth_year : '' }}</p>
+                    </div>
+                    <div class="flex gap-3">
+                      <button type="button" (click)="editPet(p)" class="btn-link text-coral">Editar</button>
+                      <button type="button" (click)="deletePet(p)" class="btn-link text-muted">Eliminar</button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+            <form (ngSubmit)="savePet()" class="space-y-3 border-t border-line pt-4">
+              <p class="text-sm font-medium text-espresso">{{ editingPetId() ? 'Editar mascota' : 'Agregar mascota' }}</p>
+              <input name="petName" [(ngModel)]="petForm.name" placeholder="Nombre" class="input py-2.5" required />
+              <div class="grid grid-cols-2 gap-3">
+                <select name="petSpecies" [(ngModel)]="petForm.species" class="input py-2.5">
+                  <option value="Canino">Canino</option>
+                  <option value="Felino">Felino</option>
+                  <option value="Otro">Otro</option>
+                </select>
+                <input name="petYear" type="number" min="1990" [max]="currentYear" [(ngModel)]="petForm.birth_year" placeholder="Año nac." class="input py-2.5" />
+              </div>
+              <input name="petBreed" [(ngModel)]="petForm.breed" placeholder="Raza (opcional)" class="input py-2.5" />
+              <div class="flex gap-2">
+                <button type="submit" class="btn-dark flex-1 py-2">{{ editingPetId() ? 'Guardar' : 'Agregar' }}</button>
+                @if (editingPetId()) {
+                  <button type="button" (click)="resetPetForm()" class="btn-ghost py-2">Cancelar</button>
+                }
+              </div>
+            </form>
+          </section>
+
+          <section class="card">
           <h2 class="card-title">Mis reservas</h2>
           @if (loadingMine()) {
             <p class="text-sm">Cargando…</p>
@@ -111,7 +163,7 @@ const STATUS_LABEL: Record<AppointmentStatus, string> = {
                 <li class="rounded-2xl bg-cream p-4">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <p class="font-medium text-espresso">{{ apt.doctor_name }}</p>
+                      <p class="font-medium text-espresso">{{ apt.pet_name ? apt.pet_name + ' · ' : '' }}{{ apt.doctor_name }}</p>
                       <p class="text-xs">Box {{ apt.box_number }} · {{ ymd(apt.start_time) }} · {{ hhmm(apt.start_time) }}–{{ hhmm(apt.end_time) }}</p>
                     </div>
                     <span [class]="badgeClass[apt.status]">{{ statusLabel[apt.status] }}</span>
@@ -126,6 +178,7 @@ const STATUS_LABEL: Record<AppointmentStatus, string> = {
               }
             </ul>
           }
+          </section>
         </aside>
       </div>
     </main>
@@ -169,6 +222,12 @@ export class BookingComponent implements OnInit {
   modal = signal<ModalState | null>(null);
   loadingMine = signal(false);
   myAppointments = signal<MyAppointment[]>([]);
+  private petsApi = inject(PetService);
+  readonly currentYear = new Date().getFullYear();
+  pets = signal<Pet[]>([]);
+  petId = signal<number | null>(null);
+  editingPetId = signal<number | null>(null);
+  petForm: { name: string; species: string; breed: string; birth_year: number | null } = this.emptyPet();
   rescheduling = signal<MyAppointment | null>(null);
 
   ngOnInit(): void {
@@ -181,6 +240,58 @@ export class BookingComponent implements OnInit {
       error: () => this.showError('Sin conexión', 'No pudimos cargar los médicos. Intenta de nuevo.'),
     });
     this.loadMyAppointments();
+    this.loadPets();
+  }
+
+  private emptyPet() {
+    return { name: '', species: 'Canino', breed: '', birth_year: null as number | null };
+  }
+
+  loadPets(): void {
+    this.petsApi.list().subscribe((list) => {
+      this.pets.set(list);
+      if (!list.some((p) => p.id === this.petId())) this.petId.set(list[0]?.id ?? null);
+    });
+  }
+
+  editPet(p: Pet): void {
+    this.editingPetId.set(p.id);
+    this.petForm = { name: p.name, species: p.species, breed: p.breed ?? '', birth_year: p.birth_year };
+  }
+
+  resetPetForm(): void {
+    this.editingPetId.set(null);
+    this.petForm = this.emptyPet();
+  }
+
+  savePet(): void {
+    if (!this.petForm.name.trim()) {
+      this.showError('Falta el nombre', 'Ingresa el nombre de la mascota.');
+      return;
+    }
+    const data = { ...this.petForm, name: this.petForm.name.trim(), breed: this.petForm.breed.trim() || null };
+    const id = this.editingPetId();
+    (id ? this.petsApi.update(id, data) : this.petsApi.create(data)).subscribe({
+      next: (pet) => {
+        this.resetPetForm();
+        this.loadPets();
+        if (!id) this.petId.set(pet.id);
+        this.loadMyAppointments();
+      },
+      error: (err) => this.showError('No se pudo guardar la mascota', err.error?.detail),
+    });
+  }
+
+  deletePet(p: Pet): void {
+    if (!confirm(`¿Eliminar a ${p.name}? Esta acción no se puede deshacer.`)) return;
+    this.petsApi.delete(p.id).subscribe({
+      next: () => {
+        if (this.editingPetId() === p.id) this.resetPetForm();
+        this.loadPets();
+        this.modal.set({ type: 'success', title: 'Mascota eliminada', message: `${p.name} fue eliminada de tus mascotas.` });
+      },
+      error: (err) => this.showError('No se pudo eliminar', err.error?.detail),
+    });
   }
 
   onDoctorChange(id: number): void {
@@ -264,9 +375,13 @@ export class BookingComponent implements OnInit {
     const id = this.doctorId();
     if (!slot || !id) return;
     const target = this.rescheduling();
+    if (!target && !this.petId()) {
+      this.showError('Falta la mascota', 'Selecciona (o registra) la mascota que asistirá a la cita.');
+      return;
+    }
     this.submitting.set(true);
 
-    const request$ = target ? this.api.rescheduleAppointment(target.id, slot) : this.api.reserve(id, slot);
+    const request$ = target ? this.api.rescheduleAppointment(target.id, slot) : this.api.reserve(id, slot, this.petId());
     request$.subscribe({
       next: () => {
         this.submitting.set(false);

@@ -70,6 +70,9 @@ class TimeRange(BaseModel):
 
 class ReserveRequest(TimeRange):
     doctor_id: int
+    pet_id: int | None = None
+    # Solo recepción/admin: reservar a nombre de un tutor (atención telefónica o presencial).
+    tutor_id: int | None = None
 
 
 class AppointmentOut(BaseModel):
@@ -77,6 +80,7 @@ class AppointmentOut(BaseModel):
     id: int
     doctor_id: int
     tutor_id: int
+    pet_id: int | None = None
     status: str
     start_time: datetime
     end_time: datetime
@@ -87,6 +91,7 @@ class MyAppointmentOut(AppointmentOut):
     doctor_name: str
     specialty: str
     box_number: int
+    pet_name: str | None = None
 
 
 class AppointmentDetailOut(AppointmentOut):
@@ -94,6 +99,8 @@ class AppointmentDetailOut(AppointmentOut):
     box_number: int
     tutor_name: str
     tutor_email: str
+    pet_name: str | None = None
+    pet_species: str | None = None
     has_medical_record: bool
 
 
@@ -151,3 +158,58 @@ class DashboardStats(BaseModel):
     no_show_rate_pct: float
     cancellation_rate_pct: float
     occupancy: list[DoctorOccupancy]
+
+
+# --- Mascotas y usuarios (CRUD) -------------------------------------------------------------
+class PetBase(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    species: str = Field(default="Canino", min_length=2, max_length=50)
+    breed: str | None = Field(default=None, max_length=100)
+    birth_year: int | None = Field(default=None, ge=1990, le=2100)
+
+
+class PetCreate(PetBase):
+    tutor_id: int | None = None  # obligatorio para recepción/admin; se ignora si crea un tutor
+
+
+class PetUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    species: str | None = Field(default=None, min_length=2, max_length=50)
+    breed: str | None = Field(default=None, max_length=100)
+    birth_year: int | None = Field(default=None, ge=1990, le=2100)
+
+
+class PetOut(PetBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    tutor_id: int
+    tutor_name: str
+
+
+StaffRole = Literal["TUTOR", "RECEPCIONISTA", "ADMIN"]
+
+
+class UserCreate(BaseModel):
+    full_name: str = Field(min_length=3, max_length=150)
+    email: EmailStr
+    password: str = Field(min_length=6)
+    phone: str = Field(default="", max_length=30)
+    role: StaffRole = "TUTOR"
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=3, max_length=150)
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=6)
+    phone: str | None = Field(default=None, max_length=30)
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    full_name: str
+    email: str
+    phone: str | None
+    role: str
+    pets_count: int = 0
+    appointments_count: int = 0

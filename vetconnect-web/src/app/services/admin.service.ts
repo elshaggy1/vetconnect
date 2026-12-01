@@ -56,6 +56,10 @@ export class AdminService {
     return this.http.put<Doctor>(`${API_URL}/doctors/${id}`, data);
   }
 
+  deleteDoctor(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/doctors/${id}`);
+  }
+
   getDashboardStats(dateFrom: string, dateTo: string): Observable<DashboardStats> {
     const params = new HttpParams().set('date_from', dateFrom).set('date_to', dateTo);
     return this.http.get<DashboardStats>(`${API_URL}/stats/dashboard`, { params });

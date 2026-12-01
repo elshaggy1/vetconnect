@@ -43,7 +43,7 @@ import notifications  # noqa: E402
 from auth import hash_password  # noqa: E402
 from database import Base, get_db  # noqa: E402
 from main import app  # noqa: E402
-from models import Appointment, Doctor, MedicalRecord, User  # noqa: E402
+from models import Appointment, Doctor, MedicalRecord, Pet, User  # noqa: E402
 
 # NullPool: cada test abre/cierra sus conexiones; evita "attached to a different loop".
 test_engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
@@ -107,6 +107,11 @@ async def clean_state():
     async with TestSession() as db:
         await db.execute(delete(MedicalRecord))
         await db.execute(delete(Appointment))
+        await db.execute(delete(Pet))
+        # Usuarios y médicos creados por las pruebas (se conservan los de base).
+        extra = select(User.id).where(User.email.not_in(list(PASSWORDS)))
+        await db.execute(delete(Doctor).where(Doctor.user_id.in_(extra)))
+        await db.execute(delete(User).where(User.email.not_in(list(PASSWORDS))))
         await db.commit()
     notifications.SENT_NOTIFICATIONS.clear()
     yield
@@ -166,6 +171,7 @@ async def make_appointment():
         tutor_email="tutor@vetconnect.cl",
         status="CONFIRMED",
         start: datetime | None = None,
+        pet_id: int | None = None,
     ) -> int:
         start = start or future_slot()[0]
         async with TestSession() as db:
@@ -176,7 +182,7 @@ async def make_appointment():
             ).unique().scalar_one()
             tutor = (await db.execute(select(User).where(User.email == tutor_email))).scalar_one()
             appt = Appointment(
-                doctor_id=doctor.id, tutor_id=tutor.id, status=status,
+                doctor_id=doctor.id, tutor_id=tutor.id, status=status, pet_id=pet_id,
                 start_time=start, end_time=start + timedelta(minutes=30),
             )
             db.add(appt)

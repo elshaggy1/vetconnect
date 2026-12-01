@@ -36,6 +36,20 @@ class Doctor(Base):
     user: Mapped[User] = relationship(lazy="joined")
 
 
+class Pet(Base):
+    """Mascota de un tutor. Las citas pueden indicar para qué mascota son."""
+    __tablename__ = "pets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tutor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    species: Mapped[str] = mapped_column(String(50), default="Canino")
+    breed: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    birth_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    tutor: Mapped[User] = relationship(lazy="joined")
+
+
 class Appointment(Base):
     __tablename__ = "appointments"
     __table_args__ = (
@@ -55,6 +69,7 @@ class Appointment(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
     tutor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    pet_id: Mapped[int | None] = mapped_column(ForeignKey("pets.id"), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(20), default="CONFIRMED", server_default="CONFIRMED")
     # TIMESTAMP sin zona: se guarda la hora local de la clínica (America/Santiago).
     start_time: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=False))

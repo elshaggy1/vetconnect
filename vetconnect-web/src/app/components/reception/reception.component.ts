@@ -10,6 +10,7 @@ import {
 } from '../../services/appointment.service';
 import { AuthService } from '../../services/auth.service';
 import { TopbarComponent } from '../topbar/topbar.component';
+import { TutorsPanelComponent } from '../tutors-panel/tutors-panel.component';
 
 const STATUS_LABEL: Record<AppointmentStatus, string> = {
   CONFIRMED: 'Confirmado',
@@ -26,7 +27,7 @@ const STATUS_CLASS: Record<AppointmentStatus, string> = {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, TopbarComponent],
+  imports: [FormsModule, TopbarComponent, TutorsPanelComponent],
   selector: 'app-reception',
   template: `
     <app-topbar />
@@ -85,7 +86,7 @@ const STATUS_CLASS: Record<AppointmentStatus, string> = {
                 <div class="flex items-center gap-4">
                   <span class="grid h-14 w-16 place-items-center rounded-xl bg-white text-lg font-medium text-espresso">{{ hhmm(apt.start_time) }}</span>
                   <div>
-                    <p class="font-medium text-espresso">{{ apt.tutor_name }}</p>
+                    <p class="font-medium text-espresso">{{ apt.tutor_name }}{{ apt.pet_name ? ' · ' + apt.pet_name : '' }}</p>
                     <p class="text-xs">{{ apt.doctor_name }} · box {{ apt.box_number }} · {{ apt.tutor_email }}</p>
                   </div>
                 </div>
@@ -98,12 +99,19 @@ const STATUS_CLASS: Record<AppointmentStatus, string> = {
                     <button class="btn-ghost px-4 py-1.5 text-sm" (click)="setStatus(apt, 'COMPLETED')">Marcar atendida</button>
                     <button class="btn-link text-muted" (click)="cancel(apt)">Cancelar</button>
                   }
+                  @if (!apt.has_medical_record && apt.status !== 'COMPLETED') {
+                    <button class="btn-link text-red-700" (click)="remove(apt)">Eliminar</button>
+                  }
                 </div>
               </li>
             }
           </ul>
         }
       </section>
+
+      <div class="mb-6">
+        <app-tutors-panel (booked)="loadAgenda()" />
+      </div>
 
       <!-- Bandeja de notificaciones (VET-15) -->
       <section class="card">
@@ -206,6 +214,17 @@ export class ReceptionComponent implements OnInit {
 
   hhmm(iso: string): string {
     return iso ? iso.substring(11, 16) : '--:--';
+  }
+
+  remove(apt: AppointmentDetail): void {
+    if (!confirm(`¿Eliminar definitivamente la cita de ${apt.tutor_name} a las ${this.hhmm(apt.start_time)}?`)) return;
+    this.api.deleteAppointment(apt.id).subscribe({
+      next: () => {
+        this.notify(true, 'Cita eliminada.');
+        this.loadAgenda();
+      },
+      error: (err) => this.notify(false, err.error?.detail ?? 'No se pudo eliminar la cita.'),
+    });
   }
 
   private notify(ok: boolean, text: string): void {

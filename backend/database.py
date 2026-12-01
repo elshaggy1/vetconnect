@@ -7,7 +7,14 @@ DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/vetconnect"
 )
 
-engine = create_async_engine(DATABASE_URL, echo=False, pool_size=10, max_overflow=20)
+# En la nube (pooler de Supabase) conviene un pool pequeño y verificar conexiones antes de usarlas.
+engine = create_async_engine(
+    DATABASE_URL,
+    echo=False,
+    pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+    max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "5")),
+    pool_pre_ping=True,
+)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 

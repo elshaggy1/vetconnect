@@ -5,6 +5,7 @@ import { AdminService, DashboardStats } from '../../services/admin.service';
 import { Doctor } from '../../services/appointment.service';
 import { AuthService } from '../../services/auth.service';
 import { TopbarComponent } from '../topbar/topbar.component';
+import { UsersAdminComponent } from '../users-admin/users-admin.component';
 
 function isoDaysAgo(days: number): string {
   const d = new Date();
@@ -14,7 +15,7 @@ function isoDaysAgo(days: number): string {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, TopbarComponent],
+  imports: [FormsModule, ReactiveFormsModule, TopbarComponent, UsersAdminComponent],
   selector: 'app-admin',
   template: `
     <app-topbar />
@@ -110,7 +111,10 @@ function isoDaysAgo(days: number): string {
                   <td>{{ doc.box_number }}</td>
                   <td>{{ doc.phone || '-' }}</td>
                   <td><span [class]="doc.is_active ? 'badge-completed' : 'badge-cancelled'">{{ doc.is_active ? 'Activo' : 'Inactivo' }}</span></td>
-                  <td class="text-right"><button (click)="edit(doc)" class="btn-link text-coral">Editar</button></td>
+                  <td class="whitespace-nowrap text-right">
+                    <button (click)="edit(doc)" class="btn-link text-coral">Editar</button>
+                    <button (click)="removeDoctor(doc)" class="btn-link ml-3 text-muted">Eliminar</button>
+                  </td>
                 </tr>
               } @empty {
                 <tr><td colspan="7" class="text-center">No hay médicos registrados</td></tr>
@@ -176,6 +180,9 @@ function isoDaysAgo(days: number): string {
           </div>
         </form>
       </section>
+
+      <!-- CRUD de usuarios (tutores, recepción, administración) -->
+      <app-users-admin />
     </main>
   `,
 })
@@ -279,6 +286,22 @@ export class AdminComponent implements OnInit {
         this.saving.set(false);
         const detail = err.error?.detail;
         this.feedback.set({ ok: false, text: typeof detail === 'string' ? detail : 'Revisa los datos e intenta de nuevo.' });
+      },
+    });
+  }
+
+  removeDoctor(doc: Doctor): void {
+    if (!confirm(`¿Eliminar a ${doc.full_name}? Si tiene citas, el sistema sugerirá dejarlo inactivo.`)) return;
+    this.admin.deleteDoctor(doc.id).subscribe({
+      next: () => {
+        this.feedback.set({ ok: true, text: `${doc.full_name} fue eliminado.` });
+        if (this.editingId() === doc.id) this.resetForm();
+        this.loadDoctors();
+        this.loadStats();
+      },
+      error: (err) => {
+        const detail = err.error?.detail;
+        this.feedback.set({ ok: false, text: typeof detail === 'string' ? detail : 'No se pudo eliminar el médico.' });
       },
     });
   }

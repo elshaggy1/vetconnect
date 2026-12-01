@@ -20,10 +20,20 @@ CREATE TABLE IF NOT EXISTS doctors (
     is_active  BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+CREATE TABLE IF NOT EXISTS pets (
+    id         SERIAL PRIMARY KEY,
+    tutor_id   INTEGER NOT NULL REFERENCES users(id),
+    name       VARCHAR(100) NOT NULL,
+    species    VARCHAR(50)  NOT NULL DEFAULT 'Canino',
+    breed      VARCHAR(100),
+    birth_year INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS appointments (
     id         SERIAL PRIMARY KEY,
     doctor_id  INTEGER NOT NULL REFERENCES doctors(id),
     tutor_id   INTEGER NOT NULL REFERENCES users(id),
+    pet_id     INTEGER REFERENCES pets(id),
     status     VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED'
                CHECK (status IN ('CONFIRMED','ARRIVED','COMPLETED','CANCELLED')),
     start_time TIMESTAMP NOT NULL,
