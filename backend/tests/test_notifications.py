@@ -3,6 +3,7 @@ import asyncio
 from datetime import datetime, timedelta
 from smtplib import SMTPException
 
+import httpx
 import pytest
 
 import notifications
@@ -39,7 +40,7 @@ def outbox(monkeypatch):
         sent.append((to, subject, body))
         return True
 
-    monkeypatch.setattr(notifications, "_send_smtp_email", fake_send)
+    monkeypatch.setattr(notifications, "_send_email", fake_send)
     return sent
 
 
@@ -400,3 +401,55 @@ async def test_cancelling_through_api_cancels_the_pending_reminder(client, login
     await REAL_SEND_REMINDER(_now_minus_1s(), payload)
 
     assert [to for to, subject, _ in outbox if "Recordatorio" in subject] == []
+
+
+class FakeBrevo:
+    """Doble de httpx.post: guarda la petición y responde con el código indicado."""
+
+    def __init__(self, status=201, error: Exception | None = None):
+        self.status, self.error, self.calls = status, error, []
+
+    def __call__(self, url, headers, json, timeout):
+        self.calls.append({"url": url, "headers": headers, "json": json})
+        if self.error:
+            raise self.error
+        return httpx.Response(self.status, json={"messageId": "<abc>"} if self.status < 300 else {"message": "bad"})
+
+
+@pytest.fixture
+def brevo(monkeypatch):
+    fake = FakeBrevo()
+    monkeypatch.setattr(notifications, "BREVO_API_KEY", "xkeysib-test")
+    monkeypatch.setattr(notifications, "MAIL_FROM", "clinica@correo.cl")
+    monkeypatch.setattr(notifications.httpx, "post", fake)
+    return fake
+
+
+async def test_brevo_is_used_when_api_key_is_set(brevo, monkeypatch):
+    monkeypatch.setattr(notifications, "_send_smtp_email", lambda *a: pytest.fail("no debe usar SMTP"))
+    ok = await notifications.send_confirmation_email("camila@example.com", "Camila", appointment_data(datetime(2030, 5, 14, 10, 0)))
+
+    assert ok is True
+    call = brevo.calls[0]
+    assert call["url"] == notifications.BREVO_URL
+    assert call["headers"]["api-key"] == "xkeysib-test"
+    assert call["json"]["sender"] == {"name": "VetConnect Maule", "email": "clinica@correo.cl"}
+    assert call["json"]["to"] == [{"email": "camila@example.com"}]
+    assert "Hola Camila" in call["json"]["textContent"]
+    assert events()[-1] == "email_sent"
+
+
+@pytest.mark.parametrize("fake", [FakeBrevo(status=401), FakeBrevo(error=httpx.ConnectError("sin red"))])
+async def test_brevo_errors_return_false_and_are_logged(brevo, monkeypatch, fake):
+    monkeypatch.setattr(notifications.httpx, "post", fake)
+    ok = await notifications.send_confirmation_email("camila@example.com", "Camila", appointment_data(datetime(2030, 5, 14, 10, 0)))
+    assert ok is False
+    assert events()[-1] == "email_error"
+
+
+async def test_without_brevo_key_falls_back_to_smtp(monkeypatch):
+    monkeypatch.setattr(notifications, "BREVO_API_KEY", None)
+    used = []
+    monkeypatch.setattr(notifications, "_send_smtp_email", lambda to, s, b: used.append(to) or True)
+    assert notifications._send_email("camila@example.com", "Asunto", "Cuerpo") is True
+    assert used == ["camila@example.com"]

@@ -48,7 +48,9 @@ uvicorn main:app --reload --port 8000
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `120` | Duración de la sesión |
 | `CORS_ORIGINS` | `http://localhost:4200` | Orígenes permitidos, separados por coma |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `5` / `5` | Tamaño del pool de conexiones |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | vacío | Correo real; vacío = modo demo (solo consola y bandeja) |
+| `BREVO_API_KEY` | vacío | Correo por la API de Brevo (producción); tiene prioridad sobre SMTP |
+| `MAIL_FROM` / `MAIL_FROM_NAME` | `SMTP_FROM` / `VetConnect Maule` | Remitente (en Brevo debe estar verificado) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | vacío | Correo por SMTP (p. ej. Gmail en local); sin Brevo ni SMTP = modo demo (consola y bandeja) |
 
 📍 **Documentación interactiva Swagger:** [http://localhost:8000/docs](http://localhost:8000/docs)
 

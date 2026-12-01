@@ -2,6 +2,9 @@
 
 Envía correo de confirmación al tutor al crear una cita, programa recordatorios 24h antes,
 y siempre registra en consola (para demo en vivo) y mantiene una lista en memoria.
+
+Proveedor de correo, en orden: API HTTP de Brevo (BREVO_API_KEY, usada en Render, cuyo plan
+gratuito no permite SMTP saliente), SMTP (SMTP_*, p. ej. Gmail en local) o modo demo.
 """
 import asyncio
 import os
@@ -11,6 +14,8 @@ import ssl
 from smtplib import SMTP, SMTP_SSL, SMTPException
 from typing import Any, Dict, List
 from zoneinfo import ZoneInfo
+
+import httpx
 
 from database import SessionLocal
 from models import Appointment
@@ -28,6 +33,12 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 SMTP_FROM = os.getenv("SMTP_FROM", "vetconnect@vetconnect.cl")
+
+BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+# Brevo solo acepta remitentes verificados en la cuenta (Senders & IP).
+MAIL_FROM = os.getenv("MAIL_FROM") or SMTP_FROM
+MAIL_FROM_NAME = os.getenv("MAIL_FROM_NAME", "VetConnect Maule")
 
 
 def _log_and_store(event_type: str, message: str, metadata: Dict[str, Any] | None = None):
@@ -48,6 +59,38 @@ def _log_and_store(event_type: str, message: str, metadata: Dict[str, Any] | Non
     if metadata:
         print(f"   Metadatos: {metadata}")
     print("-" * 60)
+
+
+def _send_email(to: str, subject: str, body: str) -> bool:
+    return _send_brevo_email(to, subject, body) if BREVO_API_KEY else _send_smtp_email(to, subject, body)
+
+
+def _send_brevo_email(to: str, subject: str, body: str) -> bool:
+    """Envía por la API transaccional de Brevo (HTTPS, puerto 443)."""
+    try:
+        r = httpx.post(
+            BREVO_URL,
+            headers={"api-key": BREVO_API_KEY, "accept": "application/json"},
+            json={
+                "sender": {"name": MAIL_FROM_NAME, "email": MAIL_FROM},
+                "to": [{"email": to}],
+                "subject": subject,
+                "textContent": body,
+            },
+            timeout=10,
+        )
+    except httpx.HTTPError as e:
+        _log_and_store("email_error", f"Error de red con Brevo al enviar a {to}: {e}", {"to": to, "error": str(e)})
+        return False
+    if r.status_code >= 300:
+        _log_and_store(
+            "email_error",
+            f"Brevo rechazó el correo a {to} (HTTP {r.status_code})",
+            {"to": to, "status": r.status_code, "error": r.text[:300]},
+        )
+        return False
+    _log_and_store("email_sent", f"Correo enviado a {to} (Brevo)", {"to": to, "subject": subject})
+    return True
 
 
 def _send_smtp_email(to: str, subject: str, body: str) -> bool:
@@ -126,7 +169,7 @@ Saludos cordiales,
 Equipo VetConnect Maule
 """
 
-    return await asyncio.to_thread(_send_smtp_email, tutor_email, subject, body)
+    return await asyncio.to_thread(_send_email, tutor_email, subject, body)
 
 
 async def schedule_24h_reminder(appointment: Dict[str, Any]) -> bool:
@@ -223,7 +266,7 @@ Si necesitas modificar tu reserva, puedes hacerlo hasta 2 horas antes.
 Saludos,
 Equipo VetConnect Maule
 """
-        await asyncio.to_thread(_send_smtp_email, appointment['tutor_email'], subject, body)
+        await asyncio.to_thread(_send_email, appointment['tutor_email'], subject, body)
     except Exception as e:
         _log_and_store(
             "reminder_send_error",
